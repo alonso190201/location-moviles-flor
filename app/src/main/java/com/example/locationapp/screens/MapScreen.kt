@@ -2,19 +2,28 @@ package com.example.locationapp
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.widget.Toast
-
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
-
 import com.google.android.gms.location.LocationServices
-import com.google.android.gms.maps.model.*
-import com.google.maps.android.compose.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import com.google.android.gms.maps.model.CameraPosition
+import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.compose.GoogleMap
+import com.google.maps.android.compose.MapProperties
+import com.google.maps.android.compose.MapType
+import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.Marker
+import com.google.maps.android.compose.rememberCameraPositionState
+import com.google.maps.android.compose.rememberMarkerState
+import timber.log.Timber
 
 @Composable
 fun MapScreen(
@@ -23,21 +32,36 @@ fun MapScreen(
 ) {
 
     val posicionInicial = rememberSaveable {
-        LatLng(-17.9950077, -70.2398206)
+        LatLng(-18.006278, -70.226729)
     }
 
-    val markerState = rememberMarkerState(position = posicionInicial)
+    val markerState = rememberMarkerState(
+        position = posicionInicial
+    )
 
     val cameraPositionState = rememberCameraPositionState {
-        position = CameraPosition.fromLatLngZoom(posicionInicial, 15f)
+        position = CameraPosition.fromLatLngZoom(
+            posicionInicial,
+            10f
+        )
     }
 
     val properties by remember {
-        mutableStateOf(MapProperties(mapType = MapType.SATELLITE))
+        mutableStateOf(
+            MapProperties(
+                mapType = MapType.SATELLITE,
+                isMyLocationEnabled = true
+            )
+        )
     }
 
     val uiSettings by remember {
-        mutableStateOf(MapUiSettings(zoomControlsEnabled = false))
+        mutableStateOf(
+            MapUiSettings(
+                zoomControlsEnabled = false,
+                myLocationButtonEnabled = true
+            )
+        )
     }
 
     val fusedLocationClient = remember {
@@ -46,55 +70,79 @@ fun MapScreen(
 
     val userLocation by mapViewModel.userLocation
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+        ) { isGranted ->
 
-        if (isGranted) {
-            mapViewModel.fetchUserLocation(context, fusedLocationClient)
+            if (isGranted) {
+
+                mapViewModel.fetchUserLocation(
+                    context,
+                    fusedLocationClient
+                )
+
+            } else {
+
+                Timber.e("Permiso denegado")
+            }
         }
-    }
 
-    // pedir permiso automático
     LaunchedEffect(Unit) {
 
-        if (ContextCompat.checkSelfPermission(
+        when (
+            ContextCompat.checkSelfPermission(
                 context,
                 android.Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
+            )
         ) {
-            mapViewModel.fetchUserLocation(context, fusedLocationClient)
-        } else {
-            permissionLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+
+            PackageManager.PERMISSION_GRANTED -> {
+
+                mapViewModel.fetchUserLocation(
+                    context,
+                    fusedLocationClient
+                )
+            }
+
+            else -> {
+
+                permissionLauncher.launch(
+                    android.Manifest.permission.ACCESS_FINE_LOCATION
+                )
+            }
         }
     }
 
-    // mover mapa al usuario
     LaunchedEffect(userLocation) {
 
         userLocation?.let {
 
-            cameraPositionState.position =
-                CameraPosition.fromLatLngZoom(it, 17f)
-
             markerState.position = it
+
+            cameraPositionState.position =
+                CameraPosition.fromLatLngZoom(
+                    it,
+                    17f
+                )
         }
     }
 
     GoogleMap(
         modifier = Modifier.fillMaxSize(),
-        cameraPositionState = cameraPositionState,
         properties = properties,
         uiSettings = uiSettings,
+        cameraPositionState = cameraPositionState,
 
         onMapLongClick = { latLng ->
+
             markerState.position = latLng
         }
     ) {
 
         Marker(
             state = markerState,
-            title = "Ubicación"
+            title = "Mi Universidad"
         )
     }
 }

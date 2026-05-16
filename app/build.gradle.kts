@@ -55,7 +55,6 @@ dependencies {
     implementation(libs.maps.compose)
     implementation(libs.timber)
 
-    implementation(libs.maps.compose)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
